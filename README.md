@@ -1,20 +1,48 @@
-# DeutschMate
+# DeutschMate — German A1/A2 learning MVP
 
-A responsive, no-build German A1–A2 learning MVP. Open `index.html` directly in a modern browser, or serve the folder with a local static server. This stage is plain HTML/CSS/JavaScript—not the requested Next.js, TypeScript, Tailwind, PostgreSQL/Prisma, or authenticated backend architecture.
+The existing frontend is served unchanged by an Express app and now reads course content and learner progress from PostgreSQL via Prisma. The app is same-origin (`http://localhost:3000`) so the HttpOnly session cookie is used by the frontend API calls.
 
-## What works
+## Requirements
 
-- A1 and A2 learning paths with 24 lesson outlines, examples, and quick-check quizzes.
-- Browser speech synthesis (`de-DE`) for phrases and vocabulary, with slow playback controls and a German-voice fallback message.
-- Listening exercises, pronunciation tips, and optional browser speech recognition for speaking practice.
-- A curated starter vocabulary of 50 entries with search, categories, examples, flashcards, favorites, and practiced-word tracking.
-- Scenario-based conversation practice with suggested replies and optional English translations.
-- Unofficial Goethe/CEFR-style exam preparation activities for Lesen, Hören, Schreiben, and Sprechen, including a timed mini mock and self-review guidance.
-- Dashboard learning insights, daily 15/30/60-minute plans, lesson bookmarks, XP, goals, streaks, and dark mode.
-- Local progress stored in `localStorage`.
+- Node.js 20+
+- PostgreSQL 14+
 
-## Browser notes
+## Run locally
 
-Speech synthesis needs a German voice installed on the device. Speech recognition (`SpeechRecognition` / `webkitSpeechRecognition`) is not available in every browser and may require HTTPS or localhost and microphone permission. The app explicitly treats recognition as word matching, not accent or pronunciation scoring.
+```bash
+npm install
+cp .env.example .env
+# Edit DATABASE_URL in .env for your local PostgreSQL user/database.
+npx prisma migrate deploy
+npm run db:seed
+npm run dev
+```
 
-The conversation partner is a set of guided scenarios, not a live AI service. The vocabulary and curriculum are a compact, curated starter set rather than the requested 2,000-word complete catalog. Optional Telugu explanations, account authentication, remote database sync, a full exam bank, and weak-area analytics are not implemented yet. Exam prompts are original and unofficial—not Goethe exam questions or a substitute for official exam preparation. No external AI or speech-assessment API is configured; credentials and a backend would be needed for those services. Progress is stored only in the current browser.
+Open `http://localhost:3000`. Create an account with **Sign in** in the sidebar. Passwords are hashed with bcrypt; sessions use opaque, random tokens stored hashed in PostgreSQL and delivered in an HttpOnly, SameSite=Lax cookie. The app does not store microphone recordings; browser speech recognition sends only the transcript after the learner speaks.
+
+For a development database, create a PostgreSQL database/user first, for example:
+
+```sql
+CREATE USER deutschmate WITH PASSWORD 'change-me';
+CREATE DATABASE deutschmate OWNER deutschmate;
+```
+
+## Seeded content and API
+
+The seed command imports the curated A1/A2 lessons and vocabulary from `content-data.js`; it is idempotent. It creates 24 structured lessons (12 A1, 12 A2), 51 vocabulary entries, and 8 original, unofficial reading/listening/writing/speaking practice tasks. Lesson content is publicly readable; quiz answers are only evaluated and returned by the server after submission.
+
+Main routes include `/api/auth/*`, `/api/courses`, `/api/lessons`, `/api/vocabulary`, `/api/practice/exercises`, `/api/speaking/transcription`, `/api/tutor/chat`, and `/api/progress/dashboard`. `GET /api/health` checks the PostgreSQL connection.
+
+## Optional AI tutor
+
+The tutor uses a server-side OpenAI-compatible chat-completions endpoint. The example config targets OpenRouter (`https://openrouter.ai/api/v1`, model `openai/gpt-4o-mini`). Put your OpenRouter key in `LLM_API_KEY` in the ignored local `.env`; optionally change `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_MS`. Without the API key, the endpoint returns an explicit `503` and the UI shows that the service is not configured; there are no canned AI replies. Provider usage may incur charges. Never put provider secrets in browser JavaScript or commit `.env`.
+
+## Audio and speaking limitations
+
+German speech synthesis and speech recognition run in the browser with `de-DE`; supported voices and recognition availability depend on the browser and installed system voices. Speech recognition is word matching only, not accent or pronunciation scoring. Microphone recordings are not uploaded or saved. A dedicated speech assessment provider would be required for phoneme/accent scoring and may be paid.
+
+## Tests and migration notes
+
+Run `npm test`. Apply schema migrations with `npm run db:migrate` in development or `npm run db:deploy` in deployment; seed with `npm run db:seed`. Set `NODE_ENV=production` behind HTTPS so session cookies use the Secure flag. Use a strong database password and keep `.env` out of version control.
+
+This is a backend-integrated MVP, not yet the originally requested 2,000-word complete curriculum. It does not currently provide Telugu lesson translations or full official exam coverage. Goethe-style activities are original, unofficial practice, not Goethe exam questions. Progress, bookmarks, quiz attempts, vocabulary reviews, sessions and speaking transcripts are per-user records in PostgreSQL.

@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String
+  email             String             @unique
+  passwordHash      String
+  preferredLanguage String             @default("en")
+  dailyGoal         Int                @default(15)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  sessions          Session[]
+  lessonProgress    LessonProgress[]
+  bookmarks         LessonBookmark[]
+  vocabularyProgress VocabularyProgress[]
+  favorites         Favorite[]
+  quizAttempts      QuizAttempt[]
+  studySessions     StudySession[]
+  speakingPractices SpeakingPractice[]
+  practiceAttempts PracticeAttempt[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  level       String   @unique
+  title       String
+  description String
+  modules     Module[]
+  createdAt   DateTime @default(now())
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  courseId  String
+  title     String
+  sortOrder Int
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons   Lesson[]
+  @@unique([courseId, title])
+  @@index([courseId, sortOrder])
+}
+
+model Lesson {
+  id              String           @id @default(cuid())
+  moduleId        String
+  slug            String           @unique
+  title           String
+  unit            String
+  icon            String
+  description     String
+  minutes         Int
+  explanation     String
+  examples        Json
+  vocabulary      Json
+  exercisePrompt  String
+  exerciseOptions Json
+  correctAnswer   Int
+  rationale       String
+  sortOrder       Int
+  module          Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress        LessonProgress[]
+  bookmarks       LessonBookmark[]
+  quizAttempts    QuizAttempt[]
+  @@index([moduleId, sortOrder])
+}
+
+model PracticeExercise {
+  id             String            @id @default(cuid())
+  slug           String            @unique
+  level          String
+  skill          String
+  title          String
+  prompt         String
+  audioText      String?
+  options        Json?
+  correctAnswer  Int?
+  rationale      String?
+  hint           String?
+  sortOrder      Int
+  attempts       PracticeAttempt[]
+  @@index([level, skill, sortOrder])
+}
+
+model PracticeAttempt {
+  id          String           @id @default(cuid())
+  userId      String
+  exerciseId  String
+  answerIndex Int?
+  isCorrect   Boolean?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise    PracticeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model Vocabulary {
+  id            String               @id @default(cuid())
+  german        String               @unique
+  english       String
+  pronunciation String
+  category      String
+  exampleGerman String
+  exampleEnglish String
+  gender        String?
+  plural        String?
+  progress      VocabularyProgress[]
+  favorites     Favorite[]
+  @@index([category])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  @@unique([userId, lessonId])
+  @@index([userId, completedAt])
+}
+
+model LessonBookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  @@unique([userId, lessonId])
+  @@index([userId, createdAt])
+}
+
+model VocabularyProgress {
+  id          String     @id @default(cuid())
+  userId      String
+  vocabularyId String
+  repetitions Int        @default(0)
+  intervalDays Int       @default(0)
+  easeFactor  Float      @default(2.5)
+  dueAt       DateTime   @default(now())
+  lastReviewed DateTime?
+  mastery     Float      @default(0)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary   Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  @@unique([userId, vocabularyId])
+  @@index([userId, dueAt])
+}
+
+model Favorite {
+  id           String     @id @default(cuid())
+  userId       String
+  vocabularyId String
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary   Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+  @@unique([userId, vocabularyId])
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String?
+  skill     String   @default("grammar")
+  isCorrect Boolean
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson    Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  @@index([userId, createdAt])
+  @@index([userId, skill, isCorrect])
+}
+
+model StudySession {
+  id              String   @id @default(cuid())
+  userId          String
+  activity        String
+  durationMinutes Int      @default(1)
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model SpeakingPractice {
+  id           String   @id @default(cuid())
+  userId       String
+  expectedText String
+  transcript   String
+  missingWords Json
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
