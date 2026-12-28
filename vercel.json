@@ -5,6 +5,27 @@
     },
     "api/[...path].js": {
       "maxDuration": 30
+    },
+    "api/auth/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/lessons/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/practice/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/progress/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/speaking/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/tutor/[...path].js": {
+      "maxDuration": 30
+    },
+    "api/vocabulary/[...path].js": {
+      "maxDuration": 30
     }
   }
 }
