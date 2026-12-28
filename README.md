@@ -42,9 +42,9 @@ The tutor uses a server-side OpenAI-compatible chat-completions endpoint. The ex
 The repository includes Vercel Node-function entry points under `api/` for the Express API. Vercel does not provide a PostgreSQL server automatically; first provision a hosted PostgreSQL database (for example Neon or Supabase).
 
 1. Import this GitHub repository into Vercel and keep the project root as the root directory.
-2. Configure these Vercel Project Environment Variables for Production (and Preview if desired): `DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL=https://openrouter.ai/api/v1`, and `LLM_MODEL=openai/gpt-4o-mini`. Never commit `.env` or paste provider keys into frontend code.
-3. Apply migrations to the hosted database before the first deployment: set `DATABASE_URL` to the provider's direct connection string locally and run `npx prisma migrate deploy`. Then run `npm run db:seed` once against that database. If the provider gives separate pooled and direct URLs, use the direct URL for migrations and a connection-pooled URL for the serverless runtime.
-4. Deploy/redeploy and check `https://YOUR_DOMAIN/api/health`; it should report a connected database. Register a new account and verify lesson progress persists after signing out and back in.
+2. Configure these Vercel Project Environment Variables for Production: `DATABASE_URL` (the Supabase Transaction pooler URI), `DIRECT_URL` (the Supabase Session pooler URI), `LLM_API_KEY`, `LLM_BASE_URL=https://openrouter.ai/api/v1`, and `LLM_MODEL=openai/gpt-4o-mini`. Never commit `.env` or paste provider keys into frontend code.
+3. On each Production deployment, `vercel-build` runs `prisma migrate deploy` using `DIRECT_URL`, then the idempotent seed script using `DATABASE_URL`. This avoids requiring a local machine to connect to the hosted database. Use the exact pooler URIs provided by the database provider; do not include placeholder text or surrounding quotes in Vercel values.
+4. Deploy/redeploy and check `https://YOUR_DOMAIN/api/health`; it should report a connected database. Check `/api/courses` and `/api/practice/exercises` for seeded content, then register an account.
 
 Use an HTTPS Vercel domain so production session cookies use the Secure flag. Serverless functions may scale to multiple instances; use the database provider's pooled runtime URL and sensible connection limits.
 
@@ -54,6 +54,6 @@ German speech synthesis and speech recognition run in the browser with `de-DE`; 
 
 ## Tests and migration notes
 
-Run `npm test`. Apply schema migrations with `npm run db:migrate` in development or `npm run db:deploy` in deployment; seed with `npm run db:seed`. Set `NODE_ENV=production` behind HTTPS so session cookies use the Secure flag. Use a strong database password and keep `.env` out of version control.
+Run `npm test`. Apply schema migrations with `npm run db:migrate` in development or `npm run db:deploy`; seed with `npm run db:seed`. Vercel Production builds run migrations and seeding automatically using `DIRECT_URL` and `DATABASE_URL`. Set `NODE_ENV=production` behind HTTPS so session cookies use the Secure flag. Use a strong database password and keep `.env` out of version control.
 
 This is a backend-integrated MVP, not yet the originally requested 2,000-word complete curriculum. It does not currently provide Telugu lesson translations or full official exam coverage. Goethe-style activities are original, unofficial practice, not Goethe exam questions. Progress, bookmarks, quiz attempts, vocabulary reviews, sessions and speaking transcripts are per-user records in PostgreSQL.
