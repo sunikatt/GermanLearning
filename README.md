@@ -37,6 +37,17 @@ Main routes include `/api/auth/*`, `/api/courses`, `/api/lessons`, `/api/vocabul
 
 The tutor uses a server-side OpenAI-compatible chat-completions endpoint. The example config targets OpenRouter (`https://openrouter.ai/api/v1`, model `openai/gpt-4o-mini`). Put your OpenRouter key in `LLM_API_KEY` in the ignored local `.env`; optionally change `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_MS`. Without the API key, the endpoint returns an explicit `503` and the UI shows that the service is not configured; there are no canned AI replies. Provider usage may incur charges. Never put provider secrets in browser JavaScript or commit `.env`.
 
+## Deploy to Vercel
+
+The repository includes Vercel Node-function entry points under `api/` for the Express API. Vercel does not provide a PostgreSQL server automatically; first provision a hosted PostgreSQL database (for example Neon or Supabase).
+
+1. Import this GitHub repository into Vercel and keep the project root as the root directory.
+2. Configure these Vercel Project Environment Variables for Production (and Preview if desired): `DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL=https://openrouter.ai/api/v1`, and `LLM_MODEL=openai/gpt-4o-mini`. Never commit `.env` or paste provider keys into frontend code.
+3. Apply migrations to the hosted database before the first deployment: set `DATABASE_URL` to the provider's direct connection string locally and run `npx prisma migrate deploy`. Then run `npm run db:seed` once against that database. If the provider gives separate pooled and direct URLs, use the direct URL for migrations and a connection-pooled URL for the serverless runtime.
+4. Deploy/redeploy and check `https://YOUR_DOMAIN/api/health`; it should report a connected database. Register a new account and verify lesson progress persists after signing out and back in.
+
+Use an HTTPS Vercel domain so production session cookies use the Secure flag. Serverless functions may scale to multiple instances; use the database provider's pooled runtime URL and sensible connection limits.
+
 ## Audio and speaking limitations
 
 German speech synthesis and speech recognition run in the browser with `de-DE`; supported voices and recognition availability depend on the browser and installed system voices. Speech recognition is word matching only, not accent or pronunciation scoring. Microphone recordings are not uploaded or saved. A dedicated speech assessment provider would be required for phoneme/accent scoring and may be paid.
