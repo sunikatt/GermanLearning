@@ -1,17 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+const crypto = require('node:crypto');
+const { hashToken } = require('../server/auth');
 const { lessons, vocabulary } = require('../content-data');
 const app = require('../server/app');
 const prisma = require('../server/db');
 
-test('seed content has structured A1/A2 lessons and curated vocabulary', () => {
+test('seed content has structured A1-B2 lessons and curated vocabulary', () => {
   assert.equal(lessons.A1.length, 12);
   assert.equal(lessons.A2.length, 12);
+  assert.ok(lessons.B1.length >= 8);
+  assert.ok(lessons.B2.length >= 8);
   assert.ok(vocabulary.length >= 100);
   assert.ok(vocabulary.some(word => word.category === 'Grammar words'));
   assert.ok(vocabulary.some(word => word.de === 'ß'));
-  for (const lesson of [...lessons.A1, ...lessons.A2]) {
+  assert.ok(lessons.B1.some(lesson => lesson.title.includes('Polite requests')));
+  assert.ok(lessons.B2.some(lesson => lesson.title.includes('argument')));
+  const grammarExercises = require('../prisma/practice-data').filter(exercise => exercise.skill === 'Grammatik');
+  assert.equal(grammarExercises.length, 8);
+  assert.ok(grammarExercises.some(exercise => exercise.level === 'B1' && /Obwohl/.test(exercise.rationale)));
+  assert.ok(grammarExercises.some(exercise => exercise.level === 'B2' && /dative/i.test(exercise.rationale)));
+  for (const lesson of Object.values(lessons).flat()) {
     assert.ok(lesson.explanation);
     assert.ok(lesson.examples.length);
     assert.ok(lesson.answers.length >= 2);
@@ -23,6 +33,12 @@ test('public frontend shell and unauthenticated API protections work', async () 
   const page = await request(app).get('/');
   assert.equal(page.status, 200);
   assert.match(page.text, /DeutschMate/);
+  assert.match(page.text, /data-level="B1"/);
+  assert.match(page.text, /data-level="B2"/);
+  assert.match(page.text, /data-practice="grammar"/);
+  assert.match(page.text, /number-grid/);
+  const clientApp = await request(app).get('/app.js');
+  assert.match(clientApp.text, /Forgot your password/);
   const privateSeed = await request(app).get('/content-data.js');
   assert.equal(privateSeed.status, 404);
   const me = await request(app).get('/api/auth/me');
@@ -51,7 +67,7 @@ test('database-backed account, course, quiz, progress, SRS, speech and logout fl
 
     const courses = await agent.get('/api/courses');
     assert.equal(courses.status, 200);
-    assert.equal(courses.body.courses.length, 2);
+    assert.equal(courses.body.courses.length, 4);
     const lesson = courses.body.courses[0].modules.flatMap(m => m.lessons)[0];
     assert.ok(lesson.id);
     assert.equal(Object.hasOwn(lesson, 'correct'), false);
@@ -82,6 +98,23 @@ test('database-backed account, course, quiz, progress, SRS, speech and logout fl
     assert.equal(reviewed.status, 200);
     assert.ok(reviewed.body.progress.dueAt);
 
+    const b1Exercises = await agent.get('/api/practice/exercises?level=B1');
+    assert.equal(b1Exercises.status, 200);
+    assert.equal(b1Exercises.body.exercises.length, 6);
+    assert.ok(b1Exercises.body.exercises.some(exercise => exercise.skill === 'Grammatik'));
+    const b2Exercises = await agent.get('/api/practice/exercises?level=B2');
+    assert.equal(b2Exercises.status, 200);
+    assert.equal(b2Exercises.body.exercises.length, 6);
+    const grammar = await agent.get('/api/practice/exercises?level=B2&skill=Grammatik');
+    assert.equal(grammar.status, 200);
+    assert.equal(grammar.body.exercises.length, 2);
+    assert.equal(Object.hasOwn(grammar.body.exercises[0], 'correctAnswer'), false);
+    const correction = grammar.body.exercises.find(exercise => exercise.slug === 'b2-grammar-relative-pronoun');
+    const correctionResult = await agent.post(`/api/practice/exercises/${correction.slug}/attempt`).send({ answerIndex: 0 });
+    assert.equal(correctionResult.status, 200);
+    assert.equal(correctionResult.body.isCorrect, true);
+    assert.match(correctionResult.body.explanation, /dative/i);
+
     const exercises = await agent.get('/api/practice/exercises?level=A1&skill=H%C3%B6ren');
     assert.equal(exercises.status, 200);
     assert.ok(exercises.body.exercises.length);
@@ -109,6 +142,15 @@ test('database-backed account, course, quiz, progress, SRS, speech and logout fl
     assert.equal(logout.status, 200);
     const afterLogout = await agent.get('/api/progress/dashboard');
     assert.equal(afterLogout.status, 401);
+
+    const resetToken = crypto.randomBytes(32).toString('base64url');
+    await prisma.passwordResetToken.create({ data: { userId, tokenHash: hashToken(resetToken), expiresAt: new Date(Date.now() + 60_000) } });
+    const reset = await request(app).post('/api/auth/password-reset/confirm').send({ token: resetToken, password: 'a-new-test-password-long-enough' });
+    assert.equal(reset.status, 200);
+    const reused = await request(app).post('/api/auth/password-reset/confirm').send({ token: resetToken, password: 'another-new-test-password-long' });
+    assert.equal(reused.status, 400);
+    const newLogin = await request(app).post('/api/auth/login').send({ email, password: 'a-new-test-password-long-enough' });
+    assert.equal(newLogin.status, 200);
   } finally {
     if (userId) await prisma.user.deleteMany({ where: { id: userId } });
   }

@@ -1,4 +1,4 @@
-# DeutschMate — German A1/A2 learning MVP
+# DeutschMate — German A1–B2 learning MVP
 
 The existing frontend is served unchanged by an Express app and now reads course content and learner progress from PostgreSQL via Prisma. The app is same-origin (`http://localhost:3000`) so the HttpOnly session cookie is used by the frontend API calls.
 
@@ -29,9 +29,11 @@ CREATE DATABASE deutschmate OWNER deutschmate;
 
 ## Seeded content and API
 
-The seed command imports the curated A1/A2 lessons and vocabulary from `content-data.js`; it is idempotent. It creates 24 structured lessons (12 A1, 12 A2), 126 vocabulary entries (including alphabet, grammar words, everyday topics, and example sentences), and 8 original, unofficial reading/listening/writing/speaking practice tasks. Lesson content is publicly readable; quiz answers are only evaluated and returned by the server after submission.
+The seed command imports curated A1–B2 lessons and vocabulary from `content-data.js`; it is idempotent. It creates 41 structured lessons (12 A1, 12 A2, 8 B1, 9 B2), 126 vocabulary entries (including alphabet, grammar words, everyday topics, and example sentences), and 24 original, unofficial reading/listening/writing/speaking and grammar-correction practice tasks. The practice studio includes level-specific sentence corrections with the correct form and a short explanation of the grammar rule. Lesson content is publicly readable; quiz answers are only evaluated and returned by the server after submission. The course path, practice, exam preparation, dashboard progression, and tutor support all four CEFR levels. B1/B2 grammar lessons cover subordinate and relative clauses, adjective endings, passive voice, and Konjunktiv II; grammar correction exercises are available from A1 through B2.
 
-Main routes include `/api/auth/*`, `/api/courses`, `/api/lessons`, `/api/vocabulary`, `/api/practice/exercises`, `/api/speaking/transcription`, `/api/tutor/chat`, and `/api/progress/dashboard`. `GET /api/health` checks the PostgreSQL connection.
+Main routes include `/api/auth/*` (including secure password reset), `/api/courses`, `/api/lessons`, `/api/vocabulary`, `/api/practice/exercises`, `/api/speaking/transcription`, `/api/tutor/chat`, and `/api/progress/dashboard`. `GET /api/health` checks the PostgreSQL connection.
+
+Password-reset links are one-time tokens that expire after one hour; only their hashes are stored, and resetting a password revokes existing sessions. For local development without a mail provider, the reset link is printed in the server log. For production, configure `APP_BASE_URL`, `RESEND_API_KEY`, and a verified `PASSWORD_RESET_FROM` sender in Resend so reset links can be emailed.
 
 ## Optional AI tutor
 
@@ -42,7 +44,7 @@ The tutor uses a server-side OpenAI-compatible chat-completions endpoint. The ex
 The repository includes Vercel Node-function entry points under `api/` for the Express API. Vercel does not provide a PostgreSQL server automatically; first provision a hosted PostgreSQL database (for example Neon or Supabase).
 
 1. Import this GitHub repository into Vercel and keep the project root as the root directory.
-2. Configure these Vercel Project Environment Variables for Production: `DATABASE_URL` (the Supabase Transaction pooler URI), `DIRECT_URL` (the Supabase Session pooler URI), `LLM_API_KEY`, `LLM_BASE_URL=https://openrouter.ai/api/v1`, and `LLM_MODEL=openai/gpt-4o-mini`. Never commit `.env` or paste provider keys into frontend code.
+2. Configure these Vercel Project Environment Variables for Production: `DATABASE_URL` (the Supabase Transaction pooler URI), `DIRECT_URL` (the Supabase Session pooler URI), `APP_BASE_URL`, `RESEND_API_KEY`, `PASSWORD_RESET_FROM`, `LLM_API_KEY`, `LLM_BASE_URL=https://openrouter.ai/api/v1`, and `LLM_MODEL=openai/gpt-4o-mini`. Never commit `.env` or paste provider keys into frontend code.
 3. On each Production deployment, `vercel-build` runs `prisma migrate deploy` using `DIRECT_URL`, then the idempotent seed script using `DATABASE_URL`. This avoids requiring a local machine to connect to the hosted database. Use the exact pooler URIs provided by the database provider; do not include placeholder text or surrounding quotes in Vercel values.
 4. Deploy/redeploy and check `https://YOUR_DOMAIN/api/health`; it should report a connected database. Check `/api/courses` and `/api/practice/exercises` for seeded content, then register an account.
 
@@ -56,4 +58,4 @@ German speech synthesis and speech recognition run in the browser with `de-DE`; 
 
 Run `npm test`. Apply schema migrations with `npm run db:migrate` in development or `npm run db:deploy`; seed with `npm run db:seed`. Vercel Production builds run migrations and seeding automatically using `DIRECT_URL` and `DATABASE_URL`. Set `NODE_ENV=production` behind HTTPS so session cookies use the Secure flag. Use a strong database password and keep `.env` out of version control.
 
-This is a backend-integrated MVP, not yet the originally requested 2,000-word complete curriculum. It does not currently provide Telugu lesson translations or full official exam coverage. Goethe-style activities are original, unofficial practice, not Goethe exam questions. Progress, bookmarks, quiz attempts, vocabulary reviews, sessions and speaking transcripts are per-user records in PostgreSQL.
+This is a backend-integrated MVP with an expanding A1–B2 curriculum, not yet the originally requested 2,000-word complete curriculum. It does not currently provide Telugu lesson translations or full official exam coverage. Goethe-style activities are original, unofficial practice, not Goethe exam questions. Progress, bookmarks, quiz attempts, vocabulary reviews, sessions and speaking transcripts are per-user records in PostgreSQL.

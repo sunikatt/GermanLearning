@@ -5,12 +5,14 @@ const prisma = new PrismaClient();
 
 const courseMeta = {
   A1: { title: 'German A1 · Beginner', description: 'Start from the basics: introductions, everyday German, pronunciation and core grammar.' },
-  A2: { title: 'German A2 · Elementary', description: 'Build on A1 with past tenses, cases, practical conversations and exam-style activities.' }
+  A2: { title: 'German A2 · Elementary', description: 'Build on A1 with past tenses, cases, practical conversations and exam-style activities.' },
+  B1: { title: 'German B1 · Intermediate', description: 'Tell stories, connect ideas, explain opinions, and communicate independently.' },
+  B2: { title: 'German B2 · Upper intermediate', description: 'Build nuanced arguments, write formally, and communicate confidently in study and work.' }
 };
 const slugify = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 async function main() {
-  for (const level of ['A1', 'A2']) {
+  for (const level of Object.keys(lessons)) {
     const course = await prisma.course.upsert({
       where: { level },
       update: courseMeta[level],
@@ -70,7 +72,7 @@ async function main() {
     const { slug, ...data } = exercise;
     await prisma.practiceExercise.upsert({ where: { slug }, update: data, create: exercise });
   }
-  console.log(`Seeded ${lessons.A1.length} A1 lessons, ${lessons.A2.length} A2 lessons, ${vocabulary.length} curated vocabulary entries, and ${practiceExercises.length} skill exercises.`);
+  console.log(`Seeded ${Object.entries(lessons).map(([level, items]) => `${items.length} ${level} lessons`).join(', ')}, ${vocabulary.length} curated vocabulary entries, and ${practiceExercises.length} skill exercises.`);
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => prisma.$disconnect());

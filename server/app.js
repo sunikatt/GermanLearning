@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('node:crypto');
 const path = require('node:path');
 const express = require('express');
 const helmet = require('helmet');
@@ -11,7 +12,7 @@ const { createSession, clearSessionCookie, optionalAuth, requireAuth, sameOrigin
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false, referrerPolicy: { policy: 'no-referrer' } }));
 app.use(express.json({ limit: '32kb', strict: true }));
 app.use(optionalAuth);
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many authentication attempts. Try again in a few minutes.' } }));
@@ -65,6 +66,68 @@ app.post('/api/auth/login', sameOrigin, asyncRoute(async (req, res) => {
   res.json({ user: userView(user) });
 }));
 
+app.post('/api/auth/password-reset', sameOrigin, asyncRoute(async (req, res) => {
+  const parsed = z.object({ email: z.string().trim().email().max(254) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json(validationError(parsed));
+  if (process.env.NODE_ENV === 'production' && (!process.env.RESEND_API_KEY || !process.env.PASSWORD_RESET_FROM || !process.env.APP_BASE_URL)) {
+    return res.status(503).json({ error: 'Password reset email is not configured. Contact the site administrator.' });
+  }
+  const email = parsed.data.email.toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, name: true } });
+  if (user) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
+    await prisma.passwordResetToken.create({ data: { tokenHash, userId: user.id, expiresAt } });
+    const baseUrl = (process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    const resetUrl = `${baseUrl}/?resetPassword=${encodeURIComponent(token)}#dashboard`;
+    try {
+      if (process.env.RESEND_API_KEY) {
+        const response = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: process.env.PASSWORD_RESET_FROM || 'DeutschMate <onboarding@resend.dev>',
+            to: [user.email],
+            subject: 'Reset your DeutschMate password',
+            text: `Hello ${user.name},\n\nUse this one-time link to reset your DeutschMate password within one hour:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+            html: `<p>Hello,</p><p>Use this one-time link to reset your DeutschMate password within one hour:</p><p><a href="${resetUrl}">Reset my password</a></p><p>If you did not request this, you can ignore this email.</p>`
+          })
+        });
+        if (!response.ok) throw new Error(`Email provider returned ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      } else if (process.env.NODE_ENV !== 'production') {
+        console.info(`Development password reset link for ${email}: ${resetUrl}`);
+      }
+    } catch (error) {
+      await prisma.passwordResetToken.deleteMany({ where: { tokenHash } });
+      console.error('Password reset email delivery failed:', error.message);
+    }
+  }
+  const developmentHint = !process.env.RESEND_API_KEY && process.env.NODE_ENV !== 'production' ? ' In local development, check the server terminal for the reset link.' : '';
+  res.json({ message: `If an account exists for that email, reset instructions will be sent. Check your inbox shortly.${developmentHint}` });
+}));
+
+app.post('/api/auth/password-reset/confirm', sameOrigin, asyncRoute(async (req, res) => {
+  const parsed = z.object({ token: z.string().min(32).max(128), password: z.string().min(10).max(128) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json(validationError(parsed));
+  const tokenHash = hashToken(parsed.data.token);
+  const reset = await prisma.passwordResetToken.findUnique({ where: { tokenHash }, select: { id: true, userId: true, expiresAt: true, usedAt: true } });
+  if (!reset || reset.usedAt || reset.expiresAt <= new Date()) return res.status(400).json({ error: 'This password reset link is invalid or expired. Request a new one.' });
+  const passwordHash = await bcrypt.hash(parsed.data.password, Math.max(10, Math.min(14, Number(process.env.BCRYPT_ROUNDS || 12))));
+  const now = new Date();
+  const updated = await prisma.$transaction(async tx => {
+    const claimed = await tx.passwordResetToken.updateMany({ where: { id: reset.id, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });
+    if (!claimed.count) return false;
+    await tx.user.update({ where: { id: reset.userId }, data: { passwordHash } });
+    await tx.session.deleteMany({ where: { userId: reset.userId } });
+    await tx.passwordResetToken.deleteMany({ where: { userId: reset.userId, id: { not: reset.id } } });
+    return true;
+  });
+  if (!updated) return res.status(400).json({ error: 'This password reset link is invalid or expired. Request a new one.' });
+  res.json({ message: 'Password updated. Please sign in with your new password.' });
+}));
+
 app.patch('/api/auth/profile', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
   const parsed = z.object({ name: z.string().trim().min(2).max(80).optional(), dailyGoal: z.number().int().min(5).max(180).optional(), preferredLanguage: z.enum(['en', 'te']).optional() }).refine(v => Object.keys(v).length > 0).safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
@@ -89,7 +152,7 @@ app.get('/api/courses', asyncRoute(async (req, res) => {
 
 app.get('/api/lessons', asyncRoute(async (req, res) => {
   const level = req.query.level;
-  if (level && !['A1', 'A2'].includes(level)) return res.status(400).json({ error: 'Level must be A1 or A2.' });
+  if (level && !['A1', 'A2', 'B1', 'B2'].includes(level)) return res.status(400).json({ error: 'Level must be A1, A2, B1, or B2.' });
   const lessons = await prisma.lesson.findMany({
     where: level ? { module: { course: { level } } } : undefined,
     include: { module: { include: { course: true } }, progress: req.user ? { where: { userId: req.user.id }, select: { id: true } } : false, bookmarks: req.user ? { where: { userId: req.user.id }, select: { id: true } } : false },
@@ -119,7 +182,7 @@ app.put('/api/lessons/:id/bookmark', requireAuth, sameOrigin, asyncRoute(async (
 app.get('/api/practice/exercises', asyncRoute(async (req, res) => {
   const level = String(req.query.level || 'A1');
   const skill = req.query.skill ? String(req.query.skill) : undefined;
-  if (!['A1', 'A2'].includes(level) || (skill && !['Lesen', 'Hören', 'Schreiben', 'Sprechen'].includes(skill))) return res.status(400).json({ error: 'Choose level A1/A2 and a valid practice skill.' });
+  if (!['A1', 'A2', 'B1', 'B2'].includes(level) || (skill && !['Lesen', 'Hören', 'Schreiben', 'Sprechen', 'Grammatik'].includes(skill))) return res.status(400).json({ error: 'Choose a level from A1 to B2 and a valid practice skill.' });
   const exercises = await prisma.practiceExercise.findMany({ where: { level, ...(skill ? { skill } : {}) }, orderBy: { sortOrder: 'asc' }, select: { id: true, slug: true, level: true, skill: true, title: true, prompt: true, audioText: true, options: true, hint: true, sortOrder: true } });
   res.json({ exercises });
 }));
@@ -280,8 +343,13 @@ app.get('/api/progress/dashboard', requireAuth, asyncRoute(async (req, res) => {
     const cursor = new Date(`${startDate}T00:00:00Z`);
     while (set.has(utcDay(cursor))) { streak++; cursor.setUTCDate(cursor.getUTCDate() - 1); }
   }
+  const levels = ['A1', 'A2', 'B1', 'B2'];
   let currentLevel = 'A1';
-  if (courseProgress.find(x => x.level === 'A1')?.percentage === 100) currentLevel = 'A2';
+  for (let i = 0; i < levels.length - 1; i++) {
+    if (courseProgress.find(x => x.level === levels[i])?.percentage === 100) currentLevel = levels[i + 1];
+    else break;
+  }
+  if (levels.every(level => courseProgress.find(x => x.level === level)?.percentage === 100)) currentLevel = 'B2';
   const skillCounts = new Map();
   for (const row of groupedAttempts) {
     const entry = skillCounts.get(row.skill) || { total: 0, correct: 0 };
@@ -303,7 +371,7 @@ app.get('/api/progress/dashboard', requireAuth, asyncRoute(async (req, res) => {
   res.json({ currentLevel, completedLessons: completions.length, totalLessons: lessonCount, vocabularyLearned, vocabularyTotal: vocabularyCount, streak, xp, quiz: { total: quizTotal, correct: quizCorrect, accuracy: quizTotal ? Math.round(quizCorrect / quizTotal * 100) : null }, weeklyStudyMinutes: weeklySessions._sum.durationMinutes || 0, dailyStudyMinutes: todaySessions._sum.durationMinutes || 0, speakingPractices: speakingCount, courseProgress, skillPerformance, weakArea, upcomingLesson: upcoming });
 }));
 
-const tutorInput = z.object({ level: z.enum(['A1', 'A2']).default('A1'), scenario: z.string().trim().max(80).default('everyday conversation'), showTranslations: z.boolean().default(true), messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1200) })).max(16).default([]) });
+const tutorInput = z.object({ level: z.enum(['A1', 'A2', 'B1', 'B2']).default('A1'), scenario: z.string().trim().max(80).default('everyday conversation'), showTranslations: z.boolean().default(true), messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1200) })).max(16).default([]) });
 app.post('/api/tutor/chat', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
   const parsed = tutorInput.safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
