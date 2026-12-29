@@ -5,42 +5,6 @@
     },
     "api/[...path].js": {
       "maxDuration": 30
-    },
-    "api/auth/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/auth/password-reset/confirm.js": {
-      "maxDuration": 30
-    },
-    "api/lessons/[id]/quiz.js": {
-      "maxDuration": 30
-    },
-    "api/lessons/[id]/complete.js": {
-      "maxDuration": 30
-    },
-    "api/lessons/[id]/bookmark.js": {
-      "maxDuration": 30
-    },
-    "api/practice/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/practice/exercises/[slug]/attempt.js": {
-      "maxDuration": 30
-    },
-    "api/progress/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/speaking/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/tutor/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/vocabulary/[id]/favorite.js": {
-      "maxDuration": 30
-    },
-    "api/vocabulary/[id]/review.js": {
-      "maxDuration": 30
     }
   }
 }

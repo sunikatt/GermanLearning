@@ -1,2 +1,2 @@
-// Vercel filesystem catch-all for REST endpoints such as /api/auth/login.
+// Single Vercel catch-all function for every nested API endpoint.
 module.exports = require('../server/app');
