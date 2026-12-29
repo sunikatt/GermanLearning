@@ -171,8 +171,8 @@ app.get('/api/lessons/:id', asyncRoute(async (req, res) => {
 app.put('/api/lessons/:id/bookmark', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
   const parsed = z.object({ bookmarked: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
-  const lesson = await prisma.lesson.findUnique({ where: { id: req.params.id }, select: { id: true } });
-  if (!lesson) return res.status(404).json({ error: 'Lesson not found.' });
+  const lesson = await prisma.lesson.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }] }, select: { id: true } });
+  if (!lesson) return res.status(404).json({ error: 'Lesson not found. Refresh the course list and try again.' });
   const where = { userId_lessonId: { userId: req.user.id, lessonId: lesson.id } };
   if (parsed.data.bookmarked) await prisma.lessonBookmark.upsert({ where, create: { userId: req.user.id, lessonId: lesson.id }, update: {} });
   else await prisma.lessonBookmark.deleteMany({ where: { userId: req.user.id, lessonId: lesson.id } });
@@ -183,13 +183,25 @@ app.get('/api/practice/exercises', asyncRoute(async (req, res) => {
   const level = String(req.query.level || 'A1');
   const skill = req.query.skill ? String(req.query.skill) : undefined;
   if (!['A1', 'A2', 'B1', 'B2'].includes(level) || (skill && !['Lesen', 'Hören', 'Schreiben', 'Sprechen', 'Grammatik'].includes(skill))) return res.status(400).json({ error: 'Choose a level from A1 to B2 and a valid practice skill.' });
-  const exercises = await prisma.practiceExercise.findMany({ where: { level, ...(skill ? { skill } : {}) }, orderBy: { sortOrder: 'asc' }, select: { id: true, slug: true, level: true, skill: true, title: true, prompt: true, audioText: true, options: true, hint: true, sortOrder: true } });
-  res.json({ exercises });
+  const exercises = await prisma.practiceExercise.findMany({ where: { level, ...(skill ? { skill } : {}) }, orderBy: { sortOrder: 'asc' }, select: { id: true, slug: true, level: true, skill: true, title: true, prompt: true, audioText: true, options: true, hint: true, sortOrder: true, answerText: true } });
+  res.json({ exercises: exercises.map(({ answerText, ...exercise }) => ({ ...exercise, isJumble: !!answerText })) });
 }));
 
 app.post('/api/practice/exercises/:slug/attempt', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
   const exercise = await prisma.practiceExercise.findUnique({ where: { slug: req.params.slug } });
   if (!exercise) return res.status(404).json({ error: 'Practice exercise not found.' });
+  if (exercise.skill === 'Grammatik' && exercise.answerText) {
+    const parsed = z.object({ text: z.string().trim().min(3).max(1000) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json(validationError(parsed));
+    const normalizeSentence = text => text.normalize('NFC').toLocaleLowerCase('de-DE').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).join(' ');
+    const isCorrect = normalizeSentence(parsed.data.text) === normalizeSentence(exercise.answerText);
+    await prisma.$transaction([
+      prisma.practiceAttempt.create({ data: { userId: req.user.id, exerciseId: exercise.id, isCorrect } }),
+      prisma.quizAttempt.create({ data: { userId: req.user.id, skill: 'grammar', isCorrect } }),
+      prisma.studySession.create({ data: { userId: req.user.id, activity: 'grammar-jumble', durationMinutes: 1 } })
+    ]);
+    return res.json({ isCorrect, correctText: exercise.answerText, explanation: exercise.rationale });
+  }
   if (exercise.correctAnswer === null) {
     const parsed = z.object({ text: z.string().trim().min(5).max(1000) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json(validationError(parsed));
@@ -212,8 +224,8 @@ app.post('/api/practice/exercises/:slug/attempt', requireAuth, sameOrigin, async
 app.post('/api/lessons/:id/quiz', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
   const parsed = z.object({ answerIndex: answerIndexSchema }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
-  const lesson = await prisma.lesson.findUnique({ where: { id: req.params.id }, include: { module: { include: { course: true } } } });
-  if (!lesson) return res.status(404).json({ error: 'Lesson not found.' });
+  const lesson = await prisma.lesson.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }] }, include: { module: { include: { course: true } } } });
+  if (!lesson) return res.status(404).json({ error: 'Lesson not found. Refresh the course list and try again.' });
   if (parsed.data.answerIndex >= lesson.exerciseOptions.length) return res.status(400).json({ error: 'Answer option is out of range.' });
   const isCorrect = parsed.data.answerIndex === lesson.correctAnswer;
   await prisma.$transaction([
@@ -224,8 +236,8 @@ app.post('/api/lessons/:id/quiz', requireAuth, sameOrigin, asyncRoute(async (req
 }));
 
 app.post('/api/lessons/:id/complete', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
-  const lesson = await prisma.lesson.findUnique({ where: { id: req.params.id }, select: { id: true, minutes: true } });
-  if (!lesson) return res.status(404).json({ error: 'Lesson not found.' });
+  const lesson = await prisma.lesson.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }] }, select: { id: true, minutes: true } });
+  if (!lesson) return res.status(404).json({ error: 'Lesson not found. Refresh the course list and try again.' });
   const previous = await prisma.lessonProgress.findUnique({ where: { userId_lessonId: { userId: req.user.id, lessonId: lesson.id } } });
   if (!previous) {
     await prisma.$transaction([

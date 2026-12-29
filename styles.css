@@ -12,3 +12,48 @@
 @media(max-width:420px){.number-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.alphabet-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:420px){.grammar-guide{grid-template-columns:1fr}.alphabet-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Comfortable, low-glare dark appearance */
+:root{--progress-track:#eeecf5}
+.dark{color-scheme:dark;--bg:#10111b;--surface:#191a27;--ink:#eeeef7;--muted:#a6a8bd;--line:#303143;--purple:#a48bff;--purple-dark:#8f72f0;--lav:#2c2643;--mint:#1c332d;--peach:#3b2c28;--progress-track:#393a4c;--shadow:0 8px 28px rgba(0,0,0,.22)}
+.dark .topbar{background:rgba(25,26,39,.9)}
+.dark .nav-link{color:#b2b3c6}
+.dark .nav-link.active{background:#30294a;color:#c0adff}
+.dark .breadcrumb,.dark .breadcrumb b{color:#c0c1d1}
+.dark .nav-count,.dark .vocab-count{background:#30294a;color:#c0adff}
+.dark .sidebar-streak{background:#302820}
+.dark .sidebar-streak small{color:#c2b8a9}
+.dark .avatar,.dark .top-avatar{background:#332b4b;color:#cfbeff}
+.dark .icon-button,.dark .quick-card,.dark .lesson-row,.dark .word-row,.dark .vocab-toolbar select,.dark .tutor-level select,.dark .practice-level,.dark .quiz-option,.dark .small-action,.dark .favorite-button,.dark .scenario,.dark .chat-compose input,.dark .planner-options button,.dark .number-card,.dark .alphabet-letter,.dark .word-tile,.dark .assembled-word,.dark .lesson-modal-vocab button,.dark .answer-input,.dark .lesson-action,.dark .bookmark-action{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.dark .continue-card,.dark .sentence-card,.dark .example-box,.dark .message-bubble,.dark .word-list-head,.dark .insight-stats div,.dark .grammar-guide article,.dark .sound-card,.dark .assembled-words{background:#202130;color:var(--ink);border-color:var(--line)}
+.dark .level-tabs,.dark .practice-tabs{background:#202130}
+.dark .level-tab,.dark .practice-tab{color:#b3b4c7}
+.dark .level-tab.selected,.dark .practice-tab.selected{background:#343044;color:#c0adff;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.dark .word-row{border-bottom-color:var(--line)}
+.dark .word-row:hover,.dark .word-row.selected,.dark .scenario.selected{background:#30294a;color:#d2c6ff}
+.dark .word-list-head,.dark .stat-card small,.dark .lesson-copy small,.dark .lesson-meta,.dark .detail-label,.dark .nav-label,.dark .eyebrow{color:#aaaabd}
+.dark .word-detail .pronunciation{background:#30294a;color:#cfbeff}
+.dark .lesson-number{background:#30294a;color:#cfbeff}
+.dark .lesson-row.completed .lesson-number{background:#1c332d;color:#8ee0b5}
+.dark .sound-card p{color:var(--muted)!important}
+.dark .exam-timer{background:#3b2c28;color:#ffc39e}
+.dark .word-play,.dark .sound-card button{background:#30294a;color:#cfbeff}
+.dark .favorite-button,.dark .practice-level,.dark .translation-toggle,.dark .reset-chat,.dark .tutor-level{color:#c0c1d1}
+.dark .mini-progress,.dark .goal-track{background:#303143}
+.dark .goal-ring{background:conic-gradient(var(--purple) 0deg,var(--progress-track) 0deg)}
+.dark .goal-ring:before{background:var(--surface)}
+.dark .message-bubble .translation{color:#b5b2c7;border-color:#3a3b4d}
+.dark .chat-system-note{background:#383023;color:#efdda5}
+.dark .tip-box,.dark .spoken-guide-controls{background:#30294a;color:#d0c5f2}
+.dark .spoken-guide-controls span{color:#d0c5f2}
+.dark .record-button{background:#422d34;color:#ffaaaa}
+.dark .modal-close{background:#303143;color:var(--ink)}
+.dark .button-white{background:#f5f1ff;color:#5e48b4}
+.dark .planner-options button.selected{background:#30294a;border-color:#6857a0;color:#c0adff}
+.dark input::placeholder,.dark textarea::placeholder{color:#898ba1}
+.dark :focus-visible{outline:2px solid #b7a4ff;outline-offset:2px}
+body,.sidebar,.topbar,.panel,.lesson-row,.quick-card,.modal{transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+@media(prefers-reduced-motion:reduce){body,.sidebar,.topbar,.panel,.lesson-row,.quick-card,.modal{transition:none}}
+.practice-card #next-practice:not([hidden]){display:block;margin:14px auto 0}
+
+.sentence-builder{max-width:620px;margin:20px auto}.builder-label{font-size:10px;font-weight:700;letter-spacing:.7px;color:var(--muted);margin:0 0 7px}.assembled-words{min-height:65px;display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:12px;border:1px dashed #c9baff;border-radius:10px;background:#fcfbff}.builder-placeholder{font-size:11px;color:var(--muted)}.word-bank{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:15px 0}.word-tile,.assembled-word{border:1px solid #e4def7;border-radius:8px;background:var(--surface);color:#684bc4;padding:9px 12px;font-size:12px;font-weight:600}.word-tile:disabled{opacity:.4}.assembled-word{background:#f1edff}.builder-actions{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}.builder-actions .button{padding:9px 12px}.dark .assembled-words{background:#292a3b}.dark .word-tile{color:#d0c4f4}.dark .assembled-word{background:#393052;color:#e9e1ff}

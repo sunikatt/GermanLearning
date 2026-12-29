@@ -103,6 +103,7 @@ model PracticeExercise {
   audioText      String?
   options        Json?
   correctAnswer  Int?
+  answerText     String?
   rationale      String?
   hint           String?
   sortOrder      Int
