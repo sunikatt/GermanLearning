@@ -12,9 +12,6 @@
     "api/auth/password-reset/confirm.js": {
       "maxDuration": 30
     },
-    "api/lessons/[...path].js": {
-      "maxDuration": 30
-    },
     "api/lessons/[id]/quiz.js": {
       "maxDuration": 30
     },
@@ -37,9 +34,6 @@
       "maxDuration": 30
     },
     "api/tutor/[...path].js": {
-      "maxDuration": 30
-    },
-    "api/vocabulary/[...path].js": {
       "maxDuration": 30
     },
     "api/vocabulary/[id]/favorite.js": {
