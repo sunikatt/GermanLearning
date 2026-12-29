@@ -29,7 +29,7 @@ CREATE DATABASE deutschmate OWNER deutschmate;
 
 ## Seeded content and API
 
-The seed command imports the curated A1/A2 lessons and vocabulary from `content-data.js`; it is idempotent. It creates 24 structured lessons (12 A1, 12 A2), 51 vocabulary entries, and 8 original, unofficial reading/listening/writing/speaking practice tasks. Lesson content is publicly readable; quiz answers are only evaluated and returned by the server after submission.
+The seed command imports the curated A1/A2 lessons and vocabulary from `content-data.js`; it is idempotent. It creates 24 structured lessons (12 A1, 12 A2), 126 vocabulary entries (including alphabet, grammar words, everyday topics, and example sentences), and 8 original, unofficial reading/listening/writing/speaking practice tasks. Lesson content is publicly readable; quiz answers are only evaluated and returned by the server after submission.
 
 Main routes include `/api/auth/*`, `/api/courses`, `/api/lessons`, `/api/vocabulary`, `/api/practice/exercises`, `/api/speaking/transcription`, `/api/tutor/chat`, and `/api/progress/dashboard`. `GET /api/health` checks the PostgreSQL connection.
 

@@ -28,6 +28,10 @@ const publicLesson = (lesson, completed = false, courseLevel = lesson.module?.co
   question: lesson.exercisePrompt, answers: lesson.exerciseOptions, completed
 });
 const cleanTranscript = value => value.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+const answerIndexSchema = z.union([
+  z.number().int().nonnegative(),
+  z.string().regex(/^\d+$/).transform(Number)
+]).pipe(z.number().int().nonnegative());
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await prisma.$queryRaw`SELECT 1`;
@@ -130,7 +134,7 @@ app.post('/api/practice/exercises/:slug/attempt', requireAuth, sameOrigin, async
     await prisma.studySession.create({ data: { userId: req.user.id, activity: 'writing-practice', durationMinutes: 2 } });
     return res.json({ selfReview: true, message: 'Response saved as an ungraded writing practice. Check that you answered every part, used capital letters for nouns, and placed the verb correctly. No automatic grammar score is claimed.' });
   }
-  const parsed = z.object({ answerIndex: z.number().int().nonnegative() }).safeParse(req.body);
+  const parsed = z.object({ answerIndex: answerIndexSchema }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
   if (!Array.isArray(exercise.options) || parsed.data.answerIndex >= exercise.options.length) return res.status(400).json({ error: 'Answer option is out of range.' });
   const isCorrect = parsed.data.answerIndex === exercise.correctAnswer;
@@ -143,7 +147,7 @@ app.post('/api/practice/exercises/:slug/attempt', requireAuth, sameOrigin, async
 }));
 
 app.post('/api/lessons/:id/quiz', requireAuth, sameOrigin, asyncRoute(async (req, res) => {
-  const parsed = z.object({ answerIndex: z.number().int().nonnegative() }).safeParse(req.body);
+  const parsed = z.object({ answerIndex: answerIndexSchema }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json(validationError(parsed));
   const lesson = await prisma.lesson.findUnique({ where: { id: req.params.id }, include: { module: { include: { course: true } } } });
   if (!lesson) return res.status(404).json({ error: 'Lesson not found.' });

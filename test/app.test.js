@@ -8,7 +8,9 @@ const prisma = require('../server/db');
 test('seed content has structured A1/A2 lessons and curated vocabulary', () => {
   assert.equal(lessons.A1.length, 12);
   assert.equal(lessons.A2.length, 12);
-  assert.ok(vocabulary.length >= 50);
+  assert.ok(vocabulary.length >= 100);
+  assert.ok(vocabulary.some(word => word.category === 'Grammar words'));
+  assert.ok(vocabulary.some(word => word.de === 'ß'));
   for (const lesson of [...lessons.A1, ...lessons.A2]) {
     assert.ok(lesson.explanation);
     assert.ok(lesson.examples.length);
@@ -54,7 +56,7 @@ test('database-backed account, course, quiz, progress, SRS, speech and logout fl
     assert.ok(lesson.id);
     assert.equal(Object.hasOwn(lesson, 'correct'), false);
 
-    const quiz = await agent.post(`/api/lessons/${lesson.id}/quiz`).send({ answerIndex: 0 });
+    const quiz = await agent.post(`/api/lessons/${lesson.id}/quiz`).send({ answerIndex: '0' });
     assert.equal(quiz.status, 200);
     assert.equal(typeof quiz.body.isCorrect, 'boolean');
     assert.ok(quiz.body.correctText);
