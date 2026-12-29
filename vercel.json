@@ -1,6 +1,5 @@
 {
   "functions": {
-    "api/index.js": { "maxDuration": 30 },
     "api/[...path].js": { "maxDuration": 30 },
     "api/auth/[...path].js": { "maxDuration": 30 },
     "api/auth/password-reset/confirm.js": { "maxDuration": 30 },
